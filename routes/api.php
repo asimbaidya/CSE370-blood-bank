@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\v1\SearchController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,9 +19,10 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/health', function () {
-    return response()->json(['status' => 'healthy', 'timestamp' => now()->toIso8601String()]);
-});
+Route::get('/health', [HealthController::class, 'healthz']);
+Route::get('/healthz', [HealthController::class, 'healthz']);
+Route::get('/livez', [HealthController::class, 'livez']);
+Route::get('/healthcheck', [HealthController::class, 'healthcheck']);
 
 Route::prefix('v1')->group(function () {
     // API OpenAPI Specification Documentation Endpoint

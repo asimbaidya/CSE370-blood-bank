@@ -1,0 +1,9 @@
+# RFC 9116 Vulnerability Disclosure Policy
+# CSE370 Blood Bank Management System Security Contact
+
+Contact: mailto:security@cse370bloodbank.org
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://bloodbank.org/.well-known/security.txt
+Policy: https://bloodbank.org/security-policy
+Hiring: https://bloodbank.org/careers
