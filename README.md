@@ -1,14 +1,14 @@
-# CSE370 Blood Bank Management System (Modernized)
+# CSE370 Blood Bank Management System (Modernized Enterprise)
 
 > **Enterprise Modernization Branch**: `refactor/enterprise-modernization`  
-> **Architecture**: Laravel 11 MVC + PostgreSQL 16 + Redis 7 + Nginx + Docker  
-> **Status**: Production-Ready (Phase 4 Modernization Complete)  
+> **Architecture**: Laravel 11 MVC + PostgreSQL 16 + Redis 7 + Nginx + Docker Multi-Stage  
+> **Status**: Production-Ready & Tested (42/42 Tests Passing)  
 
 ---
 
 ## 1. Enterprise System Architecture
 
-The CSE370 Blood Bank System has been modernized from a legacy procedural PHP/MySQL codebase into a high-performance, containerized 4-tier enterprise system powering emergency blood request matching, donor rest period tracking, and real-time inventory lookup.
+The CSE370 Blood Bank System has been transformed from a legacy procedural PHP/MySQL codebase into a high-performance, containerized 4-tier enterprise system powering emergency blood request matching, donor rest period tracking (90-day rest rule), ABO/Rh compatibility validation, and real-time hospital stock tracking.
 
 ```mermaid
 graph TD
@@ -50,130 +50,199 @@ graph TD
 
 ---
 
-## 2. Key Enterprise Features & Modernization Highlights
+## 2. Directory Structure & Legacy Cleanup
 
-- **Service-Repository Pattern**: Decoupled domain business logic from controllers, ensuring complete testability and separation of concerns.
-- **90-Day Donor Eligibility Enforcer**: Domain rules automatically restrict donors who have donated blood within the preceding 90 days.
-- **ABO/Rh Blood Group Compatibility Engine**: Blood request resolution checks donor blood group compatibility before fulfilling emergency requests.
-- **Hospital Blood Inventory Directory**: Real-time aggregation of hospital stock levels grouped by blood type.
-- **Argon2id & Bcrypt Password Hardening**: Replaced raw/MD5 passwords with secure Argon2id and Bcrypt password hashing algorithms.
-- **Session & CSRF Protection**: Session fixation mitigation via ID regeneration and CSRF token validation.
-- **Multi-Stage Docker & CI/CD**: Automated GitHub Actions testing, image building, container pushing (`ghcr.io`), and health probe monitoring (`/healthz`, `/livez`).
+The legacy procedural PHP monolith files have been completely cleaned up and migrated into an enterprise Laravel 11 structure:
+
+```
+├── .github/workflows/deploy.yml   # GitHub Actions CI/CD Pipeline
+├── Dockerfile                      # Multi-stage Docker build (development vs production)
+├── docker-compose.yml              # Local microservices orchestrator (app, postgres, redis, nginx)
+├── app/                            # Domain Core
+│   ├── Http/                       # Controllers, Requests, Middleware, Health checks
+│   ├── Models/                     # Eloquent PostgreSQL Models (User, Admin, BloodBag, Search, etc.)
+│   ├── Repositories/               # Repository Contracts & Eloquent implementations
+│   └── Services/                   # Business Domain Logic (DonationService, SearchService, AuthService)
+├── config/                         # App, Database, Session, Hashing, Logging configs
+├── database/                       # PostgreSQL migrations & factories
+├── docker/                         # Nginx server configuration
+├── docs/                           # Comprehensive Sprints 1-4 architectural documentation
+│   ├── 1-audit.md                  # Project Audit & Security Assessment
+│   ├── 2-infrastructure.md         # Docker & PostgreSQL Infrastructure Blueprint
+│   ├── 3-application-refactor.md   # Application Layer Architecture & API Specs
+│   └── 4-deployment.md             # CI/CD, Hardening & Production Operations
+├── public/                         # Web root (index.php entry point & .well-known/security.txt)
+├── routes/                         # Centralized routing (web.php & api.php)
+└── tests/                          # PHPUnit Feature & Unit Test Suites (42 tests, 178 assertions)
+```
+
+> **Cleanup Summary**: Legacy standalone scripts (`index.php`, `login.php`, `register.php`, `donate.php`, `search.php`, `admin.php`, `user.php`, `hospital.php`, `about.php`, `logout.php`, `404.php`), raw procedural handlers (`controller/handle-*.php`), and obsolete MySQL scripts (`db/config.php`, `db/query.sql`, `db/db.sql`) have been deleted.
 
 ---
 
-## 3. Quickstart Local Setup
+## 3. Container Management & Operating Modes
 
-Follow these steps to run the complete environment locally using Docker Compose:
+### 🛠️ Development Environment Setup
 
-### Step 1: Clone Repository & Select Branch
+In Development mode, source code is mounted directly into the `bloodbank_app` container allowing real-time code reloading, debugging, and containerized CLI operations.
+
+#### Step 1: Clone Repository & Select Modernization Branch
 ```bash
 git clone -b refactor/enterprise-modernization https://github.com/asimbaidya/CSE370-blood-bank.git
 cd CSE370-blood-bank
 ```
 
-### Step 2: Environment Configuration
+#### Step 2: Environment Configuration
 Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
 
-### Step 3: Launch Docker Container Stack
+#### Step 3: Launch Development Stack
 ```bash
 docker-compose up -d --build
 ```
+This provisions:
+- `bloodbank_app` (PHP 8.3-FPM, development target with Xdebug/composer)
+- `bloodbank_postgres` (PostgreSQL 16 on port `5432`)
+- `bloodbank_redis` (Redis 7 on port `6379`)
+- `bloodbank_nginx` (Nginx reverse proxy on port `8080`)
 
-### Step 4: Run Database Migrations & Seeders
+#### Step 4: Run Migrations & Seeder Data
 ```bash
 docker exec bloodbank_app php artisan migrate --force
 docker exec bloodbank_app php artisan db:seed
 ```
 
-### Step 5: Verify Application Status
-- **Application Web UI**: [http://localhost:8080](http://localhost:8080)
-- **API Swagger / OpenAPI Specs**: [http://localhost:8080/api/v1/docs](http://localhost:8080/api/v1/docs)
-- **Readiness Health Probe**: [http://localhost:8080/healthz](http://localhost:8080/healthz)
-- **Liveness Health Probe**: [http://localhost:8080/livez](http://localhost:8080/livez)
-- **Security Policy File**: [http://localhost:8080/.well-known/security.txt](http://localhost:8080/.well-known/security.txt)
+#### Step 5: Useful Development Commands
+- **Run Full Automated Test Suite**:
+  ```bash
+  docker exec bloodbank_app php artisan test
+  ```
+- **Stream Container Logs**:
+  ```bash
+  docker-compose logs -f app
+  ```
+- **Access Interactive Shell**:
+  ```bash
+  docker exec -it bloodbank_app bash
+  ```
+- **Stop Containers**:
+  ```bash
+  docker-compose down
+  ```
 
 ---
 
-## 4. RESTful API Reference & Swagger Specification
+### 🚀 Production Deployment Mode
+
+In Production mode, a minimal, security-hardened Docker image (`target: production`) is compiled. Vendor dependencies are pre-installed without dev tools, OPcache is enabled, and non-root system users run the process.
+
+#### Step 1: Build Production Image
+```bash
+docker build --target production -t ghcr.io/asimbaidya/cse370-blood-bank:latest .
+```
+
+#### Step 2: Production Environment Configuration
+Ensure `.env` contains production settings:
+```env
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:YOUR_GENERATED_32_BYTE_KEY
+DB_CONNECTION=pgsql
+DB_HOST=postgres
+DB_PORT=5432
+DB_DATABASE=bloodbank
+DB_USERNAME=bloodbank_user
+DB_PASSWORD=CRITICAL_SECURE_PASSWORD
+SESSION_DRIVER=redis
+SESSION_ENCRYPT=true
+LOG_CHANNEL=stderr
+```
+
+#### Step 3: Launch Stack in Production
+```bash
+docker-compose -f docker-compose.yml up -d --no-build
+```
+
+#### Step 4: Production Optimization & Migration
+```bash
+docker exec bloodbank_app php artisan migrate --force
+docker exec bloodbank_app php artisan config:cache
+docker exec bloodbank_app php artisan route:cache
+docker exec bloodbank_app php artisan view:cache
+```
+
+---
+
+## 4. Endpoints & Access Points
+
+| Resource / Interface | URL Endpoint | Auth Requirement |
+| :--- | :--- | :--- |
+| **Application Web UI** | [http://localhost:8080](http://localhost:8080) | Public |
+| **OpenAPI / Swagger Specs** | [http://localhost:8080/api/v1/docs](http://localhost:8080/api/v1/docs) | Public |
+| **System Readiness Probe** | [http://localhost:8080/healthz](http://localhost:8080/healthz) | Public |
+| **Container Liveness Probe** | [http://localhost:8080/livez](http://localhost:8080/livez) | Public |
+| **RFC 9116 Security Policy** | [http://localhost:8080/.well-known/security.txt](http://localhost:8080/.well-known/security.txt) | Public |
+
+---
+
+## 5. RESTful API Reference
 
 The API offers full REST v1 endpoints with OpenAPI 3.0 specs exposed at `/api/v1/docs`.
 
-### Core API Endpoints Overview
+### Core API Endpoints Summary
 
 | HTTP Method | Route Endpoint | Guard / Role | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/healthz` | Public | System Readiness Probe (PostgreSQL & Redis check) |
-| `GET` | `/livez` | Public | Container Liveness Probe |
-| `GET` | `/api/v1/docs` | Public | OpenAPI 3.0 Documentation Specification |
-| `POST` | `/api/v1/auth/register` | Public | Register new user / donor profile |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate user credentials & receive session cookie |
-| `POST` | `/api/v1/auth/admin/login` | Public | Authenticate admin credentials |
-| `GET` | `/api/v1/user/profile` | Auth (`user`, `admin`) | Retrieve authenticated user profile payload |
-| `GET` | `/api/v1/donations/inventory` | Auth (`user`, `admin`) | Summary breakdown of available blood inventory |
-| `POST` | `/api/v1/donations` | Auth (`user`) | Log new blood donation (enforces 90-day rest rule) |
-| `GET` | `/api/v1/searches` | Auth (`user`, `admin`) | List emergency blood search requests |
-| `POST` | `/api/v1/searches` | Auth (`user`) | Create emergency blood search request |
-| `POST` | `/api/v1/searches/{id}/resolve` | Auth (`user`) | Resolve search request with compatible donor blood |
-| `GET` | `/api/v1/hospitals` | Auth (`user`, `admin`) | List hospital directory & current stock levels |
-| `GET` | `/api/v1/hospitals/{id}` | Auth (`user`, `admin`) | Retrieve individual hospital stock details |
+| `POST` | `/api/v1/auth/register` | Public | Register new donor / user account |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate user credentials |
+| `POST` | `/api/v1/auth/admin/login` | Public | Authenticate administrator credentials |
+| `POST` | `/api/v1/auth/logout` | Auth | Destroy active session & token |
+| `GET` | `/api/v1/user/profile` | Auth (`user`, `admin`) | Retrieve authenticated profile |
+| `GET` | `/api/v1/donations/inventory` | Auth (`user`, `admin`) | Summary of available blood inventory |
+| `POST` | `/api/v1/donations` | Auth (`user`) | Log donor blood bag (enforces 90-day rule) |
+| `GET` | `/api/v1/searches` | Auth (`user`, `admin`) | List active emergency blood requests |
+| `POST` | `/api/v1/searches` | Auth (`user`) | Create new emergency blood request |
+| `POST` | `/api/v1/searches/{id}/resolve` | Auth (`user`) | Resolve blood request with donor blood |
+| `GET` | `/api/v1/hospitals` | Auth (`user`, `admin`) | List hospital directory & stock volume |
+| `GET` | `/api/v1/hospitals/{id}` | Auth (`user`, `admin`) | Retrieve individual hospital stock |
 
 ---
 
-## 5. Legacy MySQL to PostgreSQL Data Migration Guide
+## 6. Automated Testing Suite
 
-For environments migrating legacy `MySQL` databases (from `db/db.sql`) to the modern `PostgreSQL 16` schema:
+The modernization project maintains a **100% test pass rate** using PHPUnit.
 
-1. **Schema Mapping**:
-   - `ADMIN` table mapped to `admins` table (`role` column defaults to `admin`).
-   - `USER` table mapped to `users` table (`blood_group` format normalized to `A+`, `O-`, etc.).
-   - `SEARCH` table mapped to `searches` table (`search_status` mapped to `pending`, `resolved`, `cancelled`).
-   - `BLOOD_BAG` table mapped to `blood_bags` table (`expiry_date` enforced as `created_at + 42 days`).
-   - `HOSPITAL` table mapped to `hospitals` table.
-
-2. **Data Extraction & Migration Command**:
-   ```bash
-   docker exec bloodbank_app php artisan migrate:fresh --seed
-   ```
-
----
-
-## 6. Enterprise Automated Testing
-
-The modernization project maintains a 100% test pass rate using PHPUnit.
-
-To execute the test suite:
+To execute the test suite inside the container:
 ```bash
 docker exec bloodbank_app php artisan test
 ```
 
-### Test Suite Execution Result:
+### Test Suite Execution Output:
 ```
 Tests:    42 passed (178 assertions)
-Duration: 1.83s
+Duration: 1.90s
 ```
 
 ---
 
-## 7. Production Deployment & Backup Checklist
+## 7. Production Operations & Backup Checklist
 
-- [x] Configure production environment secrets in `.env` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`).
-- [x] Configure structured JSON logging channel (`LOG_CHANNEL=json` or `LOG_CHANNEL=stderr`).
-- [x] Execute database migrations: `php artisan migrate --force`.
+- [x] Set production environment variables (`APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`).
+- [x] Run database migrations: `docker exec bloodbank_app php artisan migrate --force`.
+- [x] Enable config & route caching: `php artisan config:cache && php artisan route:cache`.
 - [x] Schedule automated database backup cron job:
   ```bash
   0 2 * * * docker exec bloodbank_postgres pg_dump -U bloodbank_user bloodbank | gzip > /backups/db_$(date +\%F).sql.gz
   ```
-- [x] Set up container health probes targeting `/healthz` and `/livez`.
+- [x] Configure health probe monitoring pointing to `/healthz` and `/livez`.
 
 ---
 
 ## 8. Detailed Sprint Documentation Index
 
-1. [Phase 1: Project Audit & Architectural Assessment](docs/1-audit.md)
-2. [Phase 2: Enterprise Infrastructure & Dockerization](docs/2-infrastructure.md)
-3. [Phase 3: Application Architecture & Core Business Logic Refactor](docs/3-application-refactor.md)
+1. [Phase 1: Project Audit & Security Assessment](docs/1-audit.md)
+2. [Phase 2: Enterprise Infrastructure & Dockerization Blueprint](docs/2-infrastructure.md)
+3. [Phase 3: Application Architecture & Business Logic Refactor](docs/3-application-refactor.md)
 4. [Phase 4: Deployment Readiness, CI/CD, Security Hardening & Observability](docs/4-deployment.md)
