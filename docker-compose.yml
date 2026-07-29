@@ -1,0 +1,122 @@
+# ==============================================================================
+# Docker Compose Orchestration Topology for CSE370 Blood Bank Modernization
+# Services:
+#   - app:      PHP 8.3-FPM application server (Target: development)
+#   - postgres: PostgreSQL 16 relational database with persistent storage
+#   - redis:    Redis 7 in-memory cache and queue broker
+#   - nginx:    Nginx web server reverse proxy routing to app:9000
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # App Service: PHP 8.3-FPM Backend
+  # ----------------------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: bloodbank_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=${APP_ENV:-development}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_DATABASE=${DB_DATABASE:-bloodbank}
+      - DB_USERNAME=${DB_USERNAME:-bloodbank_user}
+      - DB_PASSWORD=${DB_PASSWORD:-bloodbank_pass}
+      - REDIS_HOST=redis
+    volumes:
+      - .:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "cgi-fcgi -bind -connect 127.0.0.1:9000 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - bloodbank_net
+
+  # ----------------------------------------------------------------------------
+  # PostgreSQL Service: PostgreSQL 16 Relational Database
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: bloodbank_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-bloodbank}
+      POSTGRES_USER: ${DB_USERNAME:-bloodbank_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-bloodbank_pass}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-bloodbank_user} -d ${DB_DATABASE:-bloodbank}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bloodbank_net
+
+  # ----------------------------------------------------------------------------
+  # Redis Service: In-Memory Data Store & Cache
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: bloodbank_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bloodbank_net
+
+  # ----------------------------------------------------------------------------
+  # Nginx Service: Web Server & Reverse Proxy
+  # ----------------------------------------------------------------------------
+  nginx:
+    image: nginx:alpine
+    container_name: bloodbank_nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:80/healthcheck || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bloodbank_net
+
+# ------------------------------------------------------------------------------
+# Persistent Storage Volumes & Virtual Networks
+# ------------------------------------------------------------------------------
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  bloodbank_net:
+    driver: bridge
