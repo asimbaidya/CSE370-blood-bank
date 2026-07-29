@@ -43,15 +43,18 @@ return new class extends Migration
             $table->decimal('latitude', 10, 8)->nullable();
             $table->decimal('longitude', 11, 8)->nullable();
 
-            // Timezone-aware Audit Timestamps (TIMESTAMPTZ)
+            // Timezone-aware Audit Timestamps (TIMESTAMPTZ) & Session Remember Token
+            $table->rememberToken();
             $table->timestampsTz();
 
             // Index for high-frequency donor lookup queries by blood group
             $table->index('blood_group', 'idx_users_blood_group');
         });
 
-        // Enterprise Rationale: Enforce DB-level constraint preventing invalid blood types
-        DB::statement("ALTER TABLE users ADD CONSTRAINT check_users_blood_group CHECK (blood_group IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'))");
+        // Enterprise Rationale: Enforce DB-level constraint preventing invalid blood types on PostgreSQL
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE users ADD CONSTRAINT check_users_blood_group CHECK (blood_group IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'))");
+        }
     }
 
     /**

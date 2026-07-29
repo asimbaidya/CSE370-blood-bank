@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 // ==============================================================================
 // Laravel 11 Application Bootstrap Configuration
 // ==============================================================================
 
+use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Enforce enterprise middleware stack (CSRF protection, web session state)
+        $middleware->alias([
+            'role' => RoleMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Custom enterprise exception reporting

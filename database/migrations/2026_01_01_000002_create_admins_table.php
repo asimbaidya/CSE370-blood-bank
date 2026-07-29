@@ -32,7 +32,8 @@ return new class extends Migration
             $table->string('phone', 20);
             $table->string('image', 255)->default('/asset/admin-avater.png');
 
-            // Timezone-aware Audit Timestamps (TIMESTAMPTZ)
+            // Timezone-aware Audit Timestamps (TIMESTAMPTZ) & Session Remember Token
+            $table->rememberToken();
             $table->timestampsTz();
         });
     }
